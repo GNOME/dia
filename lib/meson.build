@@ -134,8 +134,10 @@ libdia_sources = stdprop_sources + [
     'boundingbox.h',
     'dynamic_obj.c',
     'create.c',
+    'diatypes.h',
     'diatransform.c',
     'diarenderer.c',
+    'diarenderer.h',
     'diaimportrenderer.c',
     'diainteractiverenderer.c',
     'diainteractiverenderer.h',
@@ -209,6 +211,7 @@ dia_lib_enums = gnome.mkenums_simple(
   'dia-lib-enums',
   sources: [
     'dia-enums.h',
+    'diarenderer.h',
     'font.h',
     'units.h',
   ],

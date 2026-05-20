@@ -51,13 +51,6 @@
 #define CGM_IS_RENDERER(obj)        (G_TYPE_CHECK_INSTANCE_TYPE ((obj), CGM_TYPE_RENDERER))
 #define CGM_RENDERER_GET_CLASS(obj) (G_TYPE_INSTANCE_GET_CLASS ((obj), CGM_TYPE_RENDERER, CgmRendererClass))
 
-enum {
-  PROP_0,
-  PROP_FONT,
-  PROP_FONT_HEIGHT,
-  LAST_PROP
-};
-
 
 /* Noise reduction for
  * return value of 'fwrite', declared with attribute warn_unused_result
@@ -165,8 +158,8 @@ write_elhead(FILE *fp, CgmElementClass el_class, int el_id, int nparams)
 
 /* --- font stuff --- */
 
-static gchar *fontlist;
-static gint fontlistlen;
+static char *fontlist;
+static int fontlistlen;
 static GHashTable *fonthash;
 #define FONT_NUM(font) GPOINTER_TO_INT(g_hash_table_lookup(fonthash, \
      dia_font_get_family(font)))
@@ -250,8 +243,6 @@ struct _CgmRenderer
 
     FILE *file;
 
-    DiaFont *font;
-
     real y0, y1;
 
     LineAttrCGM  lcurrent, linfile;
@@ -262,6 +253,7 @@ struct _CgmRenderer
 
     DiaContext *ctx;
 };
+
 
 static void
 init_attributes( CgmRenderer *renderer )
@@ -525,21 +517,19 @@ TextAttrCGM    *tnew, *told;
         told->font_num = tnew->font_num;
     }
 
-    if ( tnew->font_height != told->font_height )
-    {
-        real    h_basecap;
+  if (tnew->font_height != told->font_height) {
+    DiaFont *font = dia_renderer_get_font (DIA_RENDERER (renderer), NULL);
+    double h_basecap;
 
-        /* in CGM we need the base-cap height, I used the 0.9 to correct */
-        /* it because it was still to high. There might be a better way */
-        /* but for now.... */
-
-        h_basecap = 0.9 * (tnew->font_height -
-                           dia_font_descent("Aq",renderer->font,
-                           tnew->font_height));
-        write_elhead(renderer->file, CGM_ATTRIB, CGM_CHARACTER_HEIGHT, REALSIZE);
-        write_real(renderer->file, h_basecap);
-        told->font_height = tnew->font_height;
-    }
+    /* in CGM we need the base-cap height, I used the 0.9 to correct */
+    /* it because it was still to high. There might be a better way */
+    /* but for now.... */
+    h_basecap = 0.9 *
+      (tnew->font_height - dia_font_descent ("Aq", font, tnew->font_height));
+    write_elhead (renderer->file, CGM_ATTRIB, CGM_CHARACTER_HEIGHT, REALSIZE);
+    write_real (renderer->file, h_basecap);
+    told->font_height = tnew->font_height;
+  }
 
     tnew->color = *text_color;
     if ( tnew->color.red != told->color.red ||
@@ -684,14 +674,14 @@ set_fillstyle (DiaRenderer *self, DiaFillStyle mode)
 
 
 static void
-wpg_renderer_set_font (DiaRenderer *self, DiaFont *font, double height)
+dia_cgm_renderer_font_changed (DiaRenderer *renderer,
+                               DiaFont     *font,
+                               double       font_height)
 {
-  CgmRenderer *renderer = CGM_RENDERER(self);
+  CgmRenderer *self = CGM_RENDERER (renderer);
 
-  g_set_object (&renderer->font, font);
-
-  renderer->tcurrent.font_num = FONT_NUM (font);
-  renderer->tcurrent.font_height = height;
+  self->tcurrent.font_num = FONT_NUM (font);
+  self->tcurrent.font_height = font_height;
 }
 
 
@@ -960,6 +950,7 @@ draw_string (DiaRenderer  *self,
   int len, chunk;
   const int maxfirstchunk = 255 - 2 * REALSIZE - 2 - 1;
   const int maxappendchunk = 255 - 2 - 1;
+  DiaFont *font = dia_renderer_get_font (self, NULL);
 
   /* check for empty strings */
   len = strlen (text);
@@ -973,11 +964,11 @@ draw_string (DiaRenderer  *self,
     case DIA_ALIGN_LEFT:
       break;
     case DIA_ALIGN_CENTRE:
-      x -= dia_font_string_width (text, renderer->font,
+      x -= dia_font_string_width (text, font,
                                   renderer->tcurrent.font_height) / 2;
       break;
     case DIA_ALIGN_RIGHT:
-      x -= dia_font_string_width (text, renderer->font,
+      x -= dia_font_string_width (text, font,
                                   renderer->tcurrent.font_height);
       break;
     default:
@@ -1227,7 +1218,6 @@ export_cgm(DiagramData *data, DiaContext *ctx,
 /* GObject stuff */
 static void cgm_renderer_class_init (CgmRendererClass *klass);
 
-static gpointer parent_class = NULL;
 
 GType
 cgm_renderer_get_type (void)
@@ -1257,73 +1247,11 @@ cgm_renderer_get_type (void)
   return object_type;
 }
 
-static void
-cgm_renderer_set_property (GObject      *object,
-                           guint         property_id,
-                           const GValue *value,
-                           GParamSpec   *pspec)
-{
-  CgmRenderer *self = CGM_RENDERER (object);
-
-  switch (property_id) {
-    case PROP_FONT:
-      wpg_renderer_set_font (DIA_RENDERER (self),
-                             g_value_get_object (value),
-                             self->tcurrent.font_height);
-      break;
-    case PROP_FONT_HEIGHT:
-      wpg_renderer_set_font (DIA_RENDERER (self),
-                             self->font,
-                             g_value_get_double (value));
-      break;
-    default:
-      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
-      break;
-  }
-}
-
-static void
-cgm_renderer_get_property (GObject    *object,
-                           guint       property_id,
-                           GValue     *value,
-                           GParamSpec *pspec)
-{
-  CgmRenderer *self = CGM_RENDERER (object);
-
-  switch (property_id) {
-    case PROP_FONT:
-      g_value_set_object (value, self->font);
-      break;
-    case PROP_FONT_HEIGHT:
-      g_value_set_double (value, self->tcurrent.font_height);
-      break;
-    default:
-      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, property_id, pspec);
-      break;
-  }
-}
-
-static void
-cgm_renderer_finalize (GObject *object)
-{
-  CgmRenderer *self = CGM_RENDERER (object);
-
-  g_clear_object (&self->font);
-
-  G_OBJECT_CLASS (parent_class)->finalize (object);
-}
 
 static void
 cgm_renderer_class_init (CgmRendererClass *klass)
 {
-  GObjectClass *object_class = G_OBJECT_CLASS (klass);
   DiaRendererClass *renderer_class = DIA_RENDERER_CLASS (klass);
-
-  parent_class = g_type_class_peek_parent (klass);
-
-  object_class->set_property = cgm_renderer_set_property;
-  object_class->get_property = cgm_renderer_get_property;
-  object_class->finalize = cgm_renderer_finalize;
 
   renderer_class->begin_render = begin_render;
   renderer_class->end_render = end_render;
@@ -1333,6 +1261,7 @@ cgm_renderer_class_init (CgmRendererClass *klass)
   renderer_class->set_linejoin = set_linejoin;
   renderer_class->set_linestyle = set_linestyle;
   renderer_class->set_fillstyle = set_fillstyle;
+  renderer_class->font_changed = dia_cgm_renderer_font_changed;
 
   renderer_class->draw_line = draw_line;
   renderer_class->draw_polyline = draw_polyline;
@@ -1351,9 +1280,6 @@ cgm_renderer_class_init (CgmRendererClass *klass)
   renderer_class->draw_string = draw_string;
 
   renderer_class->draw_image = draw_image;
-
-  g_object_class_override_property (object_class, PROP_FONT, "font");
-  g_object_class_override_property (object_class, PROP_FONT_HEIGHT, "font-height");
 }
 
 
