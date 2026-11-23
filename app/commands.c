@@ -1143,8 +1143,8 @@ help_about_callback (GtkAction *action)
                          "program-name", _("Dia Diagram Editor"),
                          "version", dia_version_string (),
                          "comments", _("A program for drawing structured diagrams."),
-                         "copyright", "(C) 1998-2011 The Free Software Foundation and the authors\n"
-                                      "© 2018-2021 Zander Brown et al\n",
+                         "copyright", "© 1998-2011 The Free Software Foundation and the authors\n"
+                                      "© 2018-2026 Zander Brown et al",
                          "website", "https://wiki.gnome.org/Apps/Dia/",
                          "authors", authors,
                          "documenters", documentors,
