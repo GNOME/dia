@@ -8,7 +8,7 @@ set -e
 # break over changes that may not even end up in a Poppler release.
 git clone \
     --depth=1 \
-    --branch poppler-26.01.0 \
+    --branch poppler-26.11.0 \
     https://gitlab.freedesktop.org/poppler/poppler/
 
 # TODO: Can we avoid hardcoding x86_64-linux-gnu ?
